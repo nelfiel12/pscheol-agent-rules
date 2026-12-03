@@ -4,6 +4,14 @@ set -euo pipefail
 SKILL_NAME="pscheol-rules"
 START_MARKER="<!-- pscheol-rules:start -->"
 END_MARKER="<!-- pscheol-rules:end -->"
+LEGACY_HEADING="# 개인 지침"
+LEGACY_SIGNATURE="common-rule.md"
+LEGACY_RULE_FILES=(
+    "common-rule.md"
+    "coding-rule.md"
+    "design-rule.md"
+    "doc-rule.md"
+)
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SKILL_SOURCE="${SCRIPT_DIR}/skills/${SKILL_NAME}"
@@ -19,7 +27,120 @@ if [[ ! -f "${GLOBAL_SOURCE}" ]]; then
     exit 1
 fi
 
-install_skill_link() {
+remove_legacy_rule_files() {
+    local dir_path="$1"
+    local file_name
+    local file_path
+
+    if [[ ! -d "${dir_path}" ]]; then
+        return 0
+    fi
+
+    for file_name in "${LEGACY_RULE_FILES[@]}"; do
+        file_path="${dir_path}/${file_name}"
+        if [[ -f "${file_path}" ]]; then
+            rm "${file_path}"
+            echo "[LEGACY-DEL] ${file_path}"
+        fi
+    done
+
+    if [[ -z "$(ls -A "${dir_path}")" ]]; then
+        rmdir "${dir_path}"
+        echo "[LEGACY-RMDIR] ${dir_path}"
+    fi
+}
+
+remove_legacy_section() {
+    local target_path="$1"
+    local temp_file
+
+    temp_file="$(mktemp)"
+
+    awk \
+        -v start_marker="${START_MARKER}" \
+        -v end_marker="${END_MARKER}" \
+        -v legacy_heading="${LEGACY_HEADING}" \
+        -v legacy_signature="${LEGACY_SIGNATURE}" \
+        '
+        BEGIN {
+            in_managed = 0
+            legacy_start = 0
+            legacy_end = 0
+            count = 0
+        }
+        {
+            count++
+            lines[count] = $0
+
+            if ($0 == start_marker) {
+                in_managed = 1
+                next
+            }
+            if ($0 == end_marker) {
+                in_managed = 0
+                next
+            }
+            if (in_managed) {
+                next
+            }
+            if (legacy_start == 0) {
+                if ($0 == legacy_heading) {
+                    legacy_start = count
+                }
+                next
+            }
+            if (legacy_end == 0 && ($0 ~ /^#[[:space:]]+/ || $0 == start_marker)) {
+                legacy_end = count - 1
+            }
+        }
+        END {
+            if (legacy_start > 0 && legacy_end == 0) {
+                legacy_end = count
+            }
+
+            has_signature = 0
+            if (legacy_start > 0) {
+                for (i = legacy_start; i <= legacy_end; i++) {
+                    if (index(lines[i], legacy_signature) > 0) {
+                        has_signature = 1
+                        break
+                    }
+                }
+            }
+
+            out_count = 0
+            for (i = 1; i <= count; i++) {
+                if (has_signature && i >= legacy_start && i <= legacy_end) {
+                    continue
+                }
+                out_count++
+                out_lines[out_count] = lines[i]
+            }
+
+            first = 1
+            while (first <= out_count && out_lines[first] ~ /^[[:space:]]*$/) {
+                first++
+            }
+            last = out_count
+            while (last >= first && out_lines[last] ~ /^[[:space:]]*$/) {
+                last--
+            }
+            for (i = first; i <= last; i++) {
+                print out_lines[i]
+            }
+        }
+        ' "${target_path}" > "${temp_file}"
+
+    if ! cmp -s "${target_path}" "${temp_file}"; then
+        mv "${temp_file}" "${target_path}"
+        echo "[LEGACY-CLEAN] ${target_path}"
+        return 0
+    fi
+
+    rm -f "${temp_file}"
+}
+
+install_skill_directory() {
     local target_path="$1"
     local source_path="$2"
     local parent_dir
@@ -30,12 +151,11 @@ install_skill_link() {
     if [[ -L "${target_path}" ]]; then
         rm "${target_path}"
     elif [[ -e "${target_path}" ]]; then
-        echo "[SKIP] 링크가 아닌 기존 항목이 있어 건너뜁니다: ${target_path}" >&2
-        return 0
+        rm -rf "${target_path}"
     fi
 
-    ln -s "${source_path}" "${target_path}"
-    echo "[LINK] ${target_path} -> ${source_path}"
+    cp -R "${source_path}" "${target_path}"
+    echo "[COPY] ${target_path} <- ${source_path}"
 }
 
 sync_global_instruction() {
@@ -52,6 +172,8 @@ sync_global_instruction() {
         echo "[CREATE] ${target_path}"
         return 0
     fi
+
+    remove_legacy_section "${target_path}"
 
     temp_file="$(mktemp)"
 
@@ -101,6 +223,24 @@ sync_global_instruction() {
     echo "[APPEND] ${target_path}"
 }
 
+install_tool() {
+    local tool_name="$1"
+    local root_dir="$2"
+    local legacy_rule_dir="$3"
+    local skill_path="$4"
+    local global_path="$5"
+    local block_file="$6"
+
+    if [[ ! -d "${root_dir}" ]]; then
+        echo "[SKIP] ${tool_name} 설정 폴더가 없어 건너뜁니다: ${root_dir}"
+        return 0
+    fi
+
+    remove_legacy_rule_files "${legacy_rule_dir}"
+    install_skill_directory "${skill_path}" "${SKILL_SOURCE}"
+    sync_global_instruction "${global_path}" "${block_file}"
+}
+
 BLOCK_FILE="$(mktemp)"
 trap 'rm -f "${BLOCK_FILE}"' EXIT
 
@@ -110,21 +250,26 @@ trap 'rm -f "${BLOCK_FILE}"' EXIT
     printf '%s\n' "${END_MARKER}"
 } > "${BLOCK_FILE}"
 
-SKILL_TARGETS=(
-    "${HOME}/.agents/skills/${SKILL_NAME}"
-    "${HOME}/.claude/skills/${SKILL_NAME}"
-)
+install_tool \
+    "Claude Code" \
+    "${HOME}/.claude" \
+    "${HOME}/.claude/rules" \
+    "${HOME}/.claude/skills/${SKILL_NAME}" \
+    "${HOME}/.claude/CLAUDE.md" \
+    "${BLOCK_FILE}"
 
-for skill_target in "${SKILL_TARGETS[@]}"; do
-    install_skill_link "${skill_target}" "${SKILL_SOURCE}"
-done
+install_tool \
+    "Codex" \
+    "${HOME}/.codex" \
+    "${HOME}/.codex/agent-rules" \
+    "${HOME}/.codex/skills/${SKILL_NAME}" \
+    "${HOME}/.codex/AGENTS.md" \
+    "${BLOCK_FILE}"
 
-GLOBAL_TARGETS=(
-    "${HOME}/.claude/CLAUDE.md"
-    "${HOME}/.codex/AGENTS.md"
-    "${HOME}/.gemini/GEMINI.md"
-)
-
-for global_target in "${GLOBAL_TARGETS[@]}"; do
-    sync_global_instruction "${global_target}" "${BLOCK_FILE}"
-done
+install_tool \
+    "Antigravity" \
+    "${HOME}/.gemini" \
+    "${HOME}/.gemini/agent-rules" \
+    "${HOME}/.gemini/config/skills/${SKILL_NAME}" \
+    "${HOME}/.gemini/GEMINI.md" \
+    "${BLOCK_FILE}"

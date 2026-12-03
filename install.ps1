@@ -3,6 +3,14 @@
 $SkillName = "pscheol-rules"
 $StartMarker = "<!-- pscheol-rules:start -->"
 $EndMarker = "<!-- pscheol-rules:end -->"
+$LegacyHeading = "# 개인 지침"
+$LegacySignature = "common-rule.md"
+$LegacyRuleFiles = @(
+    "common-rule.md",
+    "coding-rule.md",
+    "design-rule.md",
+    "doc-rule.md"
+)
 $Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 
 $RepoRoot = $PSScriptRoot
@@ -29,7 +37,110 @@ function Ensure-ParentDirectory {
     }
 }
 
-function Install-SkillLink {
+function Remove-LegacyRuleFiles {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$DirectoryPath
+    )
+
+    if (-not (Test-Path -LiteralPath $DirectoryPath -PathType Container)) {
+        return
+    }
+
+    foreach ($fileName in $LegacyRuleFiles) {
+        $filePath = Join-Path $DirectoryPath $fileName
+        if (Test-Path -LiteralPath $filePath -PathType Leaf) {
+            Remove-Item -LiteralPath $filePath
+            Write-Host "[LEGACY-DEL] $filePath"
+        }
+    }
+
+    $remainingItems = @(Get-ChildItem -LiteralPath $DirectoryPath -Force)
+    if ($remainingItems.Count -eq 0) {
+        Remove-Item -LiteralPath $DirectoryPath
+        Write-Host "[LEGACY-RMDIR] $DirectoryPath"
+    }
+}
+
+function Remove-LegacySection {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Content
+    )
+
+    $normalized = $Content -replace "`r`n", "`n"
+    $lines = $normalized -split "`n", -1
+
+    $inManagedBlock = $false
+    $legacyStart = -1
+    $legacyEnd = $lines.Count
+
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        $line = $lines[$i]
+
+        if ($line -eq $StartMarker) {
+            $inManagedBlock = $true
+            continue
+        }
+
+        if ($line -eq $EndMarker) {
+            $inManagedBlock = $false
+            continue
+        }
+
+        if ($inManagedBlock) {
+            continue
+        }
+
+        if ($legacyStart -lt 0) {
+            if ($line.TrimEnd() -eq $LegacyHeading) {
+                $legacyStart = $i
+            }
+            continue
+        }
+
+        $isNextSection = ($line -match '^#\s+') -or ($line -eq $StartMarker)
+        if ($isNextSection) {
+            $legacyEnd = $i
+            break
+        }
+    }
+
+    if ($legacyStart -lt 0) {
+        return $Content
+    }
+
+    $sectionLines = $lines[$legacyStart..($legacyEnd - 1)]
+    $sectionText = $sectionLines -join "`n"
+    if ($sectionText.IndexOf($LegacySignature) -lt 0) {
+        return $Content
+    }
+
+    $beforeText = ""
+    if ($legacyStart -gt 0) {
+        $beforeText = ($lines[0..($legacyStart - 1)] -join "`n").TrimEnd()
+    }
+
+    $afterText = ""
+    if ($legacyEnd -lt $lines.Count) {
+        $afterText = ($lines[$legacyEnd..($lines.Count - 1)] -join "`n").TrimStart()
+    }
+
+    $hasBefore = $beforeText.Length -gt 0
+    $hasAfter = $afterText.Length -gt 0
+
+    if ($hasBefore -and $hasAfter) {
+        return $beforeText + "`n`n" + $afterText
+    }
+
+    if ($hasBefore) {
+        return $beforeText
+    }
+
+    return $afterText
+}
+
+function Install-SkillDirectory {
     param(
         [Parameter(Mandatory = $true)]
         [string]$TargetPath,
@@ -47,13 +158,12 @@ function Install-SkillLink {
             $existingItem.Delete()
         }
         else {
-            Write-Warning "[SKIP] 링크가 아닌 기존 항목이 있어 건너뜁니다: $TargetPath"
-            return
+            Remove-Item -LiteralPath $TargetPath -Recurse -Force
         }
     }
 
-    New-Item -ItemType Junction -Path $TargetPath -Target $SourcePath | Out-Null
-    Write-Host "[LINK] $TargetPath -> $SourcePath"
+    Copy-Item -LiteralPath $SourcePath -Destination $TargetPath -Recurse -Force
+    Write-Host "[COPY] $TargetPath <- $SourcePath"
 }
 
 function Sync-GlobalInstruction {
@@ -73,7 +183,12 @@ function Sync-GlobalInstruction {
         return
     }
 
-    $existingContent = [System.IO.File]::ReadAllText($TargetPath, [System.Text.Encoding]::UTF8)
+    $rawContent = [System.IO.File]::ReadAllText($TargetPath, [System.Text.Encoding]::UTF8)
+    $existingContent = Remove-LegacySection -Content $rawContent
+    if ($existingContent -ne $rawContent) {
+        Write-Host "[LEGACY-CLEAN] $TargetPath"
+    }
+
     $startIndex = $existingContent.IndexOf($StartMarker)
     $endIndex = $existingContent.IndexOf($EndMarker)
     $hasValidMarkers = ($startIndex -ge 0) -and ($endIndex -gt $startIndex)
@@ -100,24 +215,51 @@ function Sync-GlobalInstruction {
     Write-Host "[APPEND] $TargetPath"
 }
 
+function Install-Tool {
+    param(
+        [Parameter(Mandatory = $true)]
+        [hashtable]$Tool,
+        [Parameter(Mandatory = $true)]
+        [string]$ManagedBlock
+    )
+
+    if (-not (Test-Path -LiteralPath $Tool.RootDir -PathType Container)) {
+        Write-Host "[SKIP] $($Tool.Name) 설정 폴더가 없어 건너뜁니다: $($Tool.RootDir)"
+        return
+    }
+
+    Remove-LegacyRuleFiles -DirectoryPath $Tool.LegacyRuleDir
+    Install-SkillDirectory -TargetPath $Tool.SkillPath -SourcePath $SkillSource
+    Sync-GlobalInstruction -TargetPath $Tool.GlobalPath -ManagedBlock $ManagedBlock
+}
+
 $globalBody = [System.IO.File]::ReadAllText($GlobalSource, [System.Text.Encoding]::UTF8).Trim()
 $managedBlock = $StartMarker + "`n" + $globalBody + "`n" + $EndMarker
 
-$skillTargets = @(
-    (Join-Path $HOME ".agents\skills\$SkillName"),
-    (Join-Path $HOME ".claude\skills\$SkillName")
+$tools = @(
+    @{
+        Name          = "Claude Code"
+        RootDir       = Join-Path $HOME ".claude"
+        LegacyRuleDir = Join-Path $HOME ".claude\rules"
+        SkillPath     = Join-Path $HOME ".claude\skills\$SkillName"
+        GlobalPath    = Join-Path $HOME ".claude\CLAUDE.md"
+    },
+    @{
+        Name          = "Codex"
+        RootDir       = Join-Path $HOME ".codex"
+        LegacyRuleDir = Join-Path $HOME ".codex\agent-rules"
+        SkillPath     = Join-Path $HOME ".codex\skills\$SkillName"
+        GlobalPath    = Join-Path $HOME ".codex\AGENTS.md"
+    },
+    @{
+        Name          = "Antigravity"
+        RootDir       = Join-Path $HOME ".gemini"
+        LegacyRuleDir = Join-Path $HOME ".gemini\agent-rules"
+        SkillPath     = Join-Path $HOME ".gemini\config\skills\$SkillName"
+        GlobalPath    = Join-Path $HOME ".gemini\GEMINI.md"
+    }
 )
 
-foreach ($skillTarget in $skillTargets) {
-    Install-SkillLink -TargetPath $skillTarget -SourcePath $SkillSource
-}
-
-$globalTargets = @(
-    (Join-Path $HOME ".claude\CLAUDE.md"),
-    (Join-Path $HOME ".codex\AGENTS.md"),
-    (Join-Path $HOME ".gemini\GEMINI.md")
-)
-
-foreach ($globalTarget in $globalTargets) {
-    Sync-GlobalInstruction -TargetPath $globalTarget -ManagedBlock $managedBlock
+foreach ($tool in $tools) {
+    Install-Tool -Tool $tool -ManagedBlock $managedBlock
 }
