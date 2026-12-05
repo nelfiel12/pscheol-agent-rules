@@ -1,6 +1,9 @@
 ﻿$ErrorActionPreference = "Stop"
 
-$SkillName = "pscheol-rules"
+$SkillNames = @(
+    "pscheol-rules",
+    "ask"
+)
 $StartMarker = "<!-- pscheol-rules:start -->"
 $EndMarker = "<!-- pscheol-rules:end -->"
 $LegacyHeading = "# 개인 지침"
@@ -14,11 +17,14 @@ $LegacyRuleFiles = @(
 $Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 
 $RepoRoot = $PSScriptRoot
-$SkillSource = Join-Path $RepoRoot "skills\$SkillName"
+$SkillsSourceDir = Join-Path $RepoRoot "skills"
 $GlobalSource = Join-Path $RepoRoot "GLOBAL.md"
 
-if (-not (Test-Path -LiteralPath $SkillSource -PathType Container)) {
-    throw "스킬 원본 폴더를 찾을 수 없습니다: $SkillSource"
+foreach ($skillName in $SkillNames) {
+    $skillSource = Join-Path $SkillsSourceDir $skillName
+    if (-not (Test-Path -LiteralPath $skillSource -PathType Container)) {
+        throw "스킬 원본 폴더를 찾을 수 없습니다: $skillSource"
+    }
 }
 
 if (-not (Test-Path -LiteralPath $GlobalSource -PathType Leaf)) {
@@ -229,7 +235,11 @@ function Install-Tool {
     }
 
     Remove-LegacyRuleFiles -DirectoryPath $Tool.LegacyRuleDir
-    Install-SkillDirectory -TargetPath $Tool.SkillPath -SourcePath $SkillSource
+    foreach ($skillName in $SkillNames) {
+        $skillTarget = Join-Path $Tool.SkillsDir $skillName
+        $skillSource = Join-Path $SkillsSourceDir $skillName
+        Install-SkillDirectory -TargetPath $skillTarget -SourcePath $skillSource
+    }
     Sync-GlobalInstruction -TargetPath $Tool.GlobalPath -ManagedBlock $ManagedBlock
 }
 
@@ -241,21 +251,21 @@ $tools = @(
         Name          = "Claude Code"
         RootDir       = Join-Path $HOME ".claude"
         LegacyRuleDir = Join-Path $HOME ".claude\rules"
-        SkillPath     = Join-Path $HOME ".claude\skills\$SkillName"
+        SkillsDir     = Join-Path $HOME ".claude\skills"
         GlobalPath    = Join-Path $HOME ".claude\CLAUDE.md"
     },
     @{
         Name          = "Codex"
         RootDir       = Join-Path $HOME ".codex"
         LegacyRuleDir = Join-Path $HOME ".codex\agent-rules"
-        SkillPath     = Join-Path $HOME ".codex\skills\$SkillName"
+        SkillsDir     = Join-Path $HOME ".codex\skills"
         GlobalPath    = Join-Path $HOME ".codex\AGENTS.md"
     },
     @{
         Name          = "Antigravity"
         RootDir       = Join-Path $HOME ".gemini"
         LegacyRuleDir = Join-Path $HOME ".gemini\agent-rules"
-        SkillPath     = Join-Path $HOME ".gemini\config\skills\$SkillName"
+        SkillsDir     = Join-Path $HOME ".gemini\config\skills"
         GlobalPath    = Join-Path $HOME ".gemini\GEMINI.md"
     }
 )

@@ -1,6 +1,9 @@
 ﻿$ErrorActionPreference = "Stop"
 
-$SkillName = "pscheol-rules"
+$SkillNames = @(
+    "pscheol-rules",
+    "ask"
+)
 $StartMarker = "<!-- pscheol-rules:start -->"
 $EndMarker = "<!-- pscheol-rules:end -->"
 $Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
@@ -77,14 +80,16 @@ function Remove-GlobalInstruction {
     Write-Host "[CLEAN] $TargetPath"
 }
 
-$skillTargets = @(
-    (Join-Path $HOME ".claude\skills\$SkillName"),
-    (Join-Path $HOME ".codex\skills\$SkillName"),
-    (Join-Path $HOME ".gemini\config\skills\$SkillName")
+$skillDirs = @(
+    (Join-Path $HOME ".claude\skills"),
+    (Join-Path $HOME ".codex\skills"),
+    (Join-Path $HOME ".gemini\config\skills")
 )
 
-foreach ($skillTarget in $skillTargets) {
-    Remove-SkillDirectory -TargetPath $skillTarget
+foreach ($skillDir in $skillDirs) {
+    foreach ($skillName in $SkillNames) {
+        Remove-SkillDirectory -TargetPath (Join-Path $skillDir $skillName)
+    }
 }
 
 $globalTargets = @(

@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-SKILL_NAME="pscheol-rules"
+SKILL_NAMES=(
+    "pscheol-rules"
+    "ask"
+)
 START_MARKER="<!-- pscheol-rules:start -->"
 END_MARKER="<!-- pscheol-rules:end -->"
 LEGACY_HEADING="# 개인 지침"
@@ -14,13 +17,14 @@ LEGACY_RULE_FILES=(
 )
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SKILL_SOURCE="${SCRIPT_DIR}/skills/${SKILL_NAME}"
 GLOBAL_SOURCE="${SCRIPT_DIR}/GLOBAL.md"
 
-if [[ ! -d "${SKILL_SOURCE}" ]]; then
-    echo "스킬 원본 폴더를 찾을 수 없습니다: ${SKILL_SOURCE}" >&2
-    exit 1
-fi
+for skill_name in "${SKILL_NAMES[@]}"; do
+    if [[ ! -d "${SCRIPT_DIR}/skills/${skill_name}" ]]; then
+        echo "스킬 원본 폴더를 찾을 수 없습니다: ${SCRIPT_DIR}/skills/${skill_name}" >&2
+        exit 1
+    fi
+done
 
 if [[ ! -f "${GLOBAL_SOURCE}" ]]; then
     echo "전역 지침 원본 파일을 찾을 수 없습니다: ${GLOBAL_SOURCE}" >&2
@@ -227,9 +231,10 @@ install_tool() {
     local tool_name="$1"
     local root_dir="$2"
     local legacy_rule_dir="$3"
-    local skill_path="$4"
+    local skills_dir="$4"
     local global_path="$5"
     local block_file="$6"
+    local skill_name
 
     if [[ ! -d "${root_dir}" ]]; then
         echo "[SKIP] ${tool_name} 설정 폴더가 없어 건너뜁니다: ${root_dir}"
@@ -237,7 +242,9 @@ install_tool() {
     fi
 
     remove_legacy_rule_files "${legacy_rule_dir}"
-    install_skill_directory "${skill_path}" "${SKILL_SOURCE}"
+    for skill_name in "${SKILL_NAMES[@]}"; do
+        install_skill_directory "${skills_dir}/${skill_name}" "${SCRIPT_DIR}/skills/${skill_name}"
+    done
     sync_global_instruction "${global_path}" "${block_file}"
 }
 
@@ -254,7 +261,7 @@ install_tool \
     "Claude Code" \
     "${HOME}/.claude" \
     "${HOME}/.claude/rules" \
-    "${HOME}/.claude/skills/${SKILL_NAME}" \
+    "${HOME}/.claude/skills" \
     "${HOME}/.claude/CLAUDE.md" \
     "${BLOCK_FILE}"
 
@@ -262,7 +269,7 @@ install_tool \
     "Codex" \
     "${HOME}/.codex" \
     "${HOME}/.codex/agent-rules" \
-    "${HOME}/.codex/skills/${SKILL_NAME}" \
+    "${HOME}/.codex/skills" \
     "${HOME}/.codex/AGENTS.md" \
     "${BLOCK_FILE}"
 
@@ -270,6 +277,6 @@ install_tool \
     "Antigravity" \
     "${HOME}/.gemini" \
     "${HOME}/.gemini/agent-rules" \
-    "${HOME}/.gemini/config/skills/${SKILL_NAME}" \
+    "${HOME}/.gemini/config/skills" \
     "${HOME}/.gemini/GEMINI.md" \
     "${BLOCK_FILE}"

@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-SKILL_NAME="pscheol-rules"
+SKILL_NAMES=(
+    "pscheol-rules"
+    "ask"
+)
 START_MARKER="<!-- pscheol-rules:start -->"
 END_MARKER="<!-- pscheol-rules:end -->"
 
@@ -84,14 +87,16 @@ remove_global_instruction() {
     echo "[CLEAN] ${target_path}"
 }
 
-SKILL_TARGETS=(
-    "${HOME}/.claude/skills/${SKILL_NAME}"
-    "${HOME}/.codex/skills/${SKILL_NAME}"
-    "${HOME}/.gemini/config/skills/${SKILL_NAME}"
+SKILL_DIRS=(
+    "${HOME}/.claude/skills"
+    "${HOME}/.codex/skills"
+    "${HOME}/.gemini/config/skills"
 )
 
-for skill_target in "${SKILL_TARGETS[@]}"; do
-    remove_skill_directory "${skill_target}"
+for skill_dir in "${SKILL_DIRS[@]}"; do
+    for skill_name in "${SKILL_NAMES[@]}"; do
+        remove_skill_directory "${skill_dir}/${skill_name}"
+    done
 done
 
 GLOBAL_TARGETS=(
