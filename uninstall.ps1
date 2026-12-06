@@ -2,7 +2,7 @@
 
 $SkillNames = @(
     "pscheol-rules",
-    "ask"
+    "pscheol-ask"
 )
 $StartMarker = "<!-- pscheol-rules:start -->"
 $EndMarker = "<!-- pscheol-rules:end -->"

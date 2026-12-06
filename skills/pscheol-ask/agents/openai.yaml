@@ -1,5 +1,5 @@
 interface:
-  display_name: "Ask"
+  display_name: "pscheol-ask"
   short_description: "결정을 먼저 질문하고 승인받은 뒤 작업"
 policy:
   allow_implicit_invocation: false

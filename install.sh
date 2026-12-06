@@ -3,7 +3,7 @@ set -euo pipefail
 
 SKILL_NAMES=(
     "pscheol-rules"
-    "ask"
+    "pscheol-ask"
 )
 START_MARKER="<!-- pscheol-rules:start -->"
 END_MARKER="<!-- pscheol-rules:end -->"
