@@ -6,7 +6,7 @@ Claude Code, Codex, Antigravity에서 공통으로 쓰는 개인 코딩 규칙�
 
 | 항목 | 설명 |
 |---|---|
-| [`GLOBAL.md`](GLOBAL.md) | 각 도구의 전역 지침 파일에 들어가는 내용. 언제 규칙 스킬을 읽을지 정합니다. |
+| [`GLOBAL.md`](GLOBAL.md) | 각 도구의 전역 지침 파일에 들어가는 내용. 언제 규칙 스킬을 읽을지와, 사용자가 준 정보를 코드에서 확인하는 규칙을 정합니다. |
 | [`skills/pscheol-rules`](skills/pscheol-rules/SKILL.md) | 코드·스크립트·문서를 만들거나 고칠 때, 리뷰할 때 적용하는 규칙 |
 | [`skills/pscheol-ask`](skills/pscheol-ask/SKILL.md) | 결정을 먼저 질문하고 승인받은 뒤 작업하는 `/pscheol-ask` 명령어 |
 
