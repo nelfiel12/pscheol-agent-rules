@@ -2,13 +2,13 @@
 name: pscheol-rules
 description: >-
   코드·테스트·스크립트·Markdown 문서를 설계·작성·수정하거나 사용자가 리뷰를 요청했을 때 적용하는 개인 규칙(공통 원칙, 코딩 가독성, 설계, 문서 작성).
-  파일을 만들거나 고치는 작업, 리뷰 요청이 있을 때만 활성화한다.
+  설계·작성·수정 작업과 리뷰 요청이 있을 때만 활성화한다.
   코드베이스 파악, 구조 분석, 코드 설명, 질문 답변처럼 읽기만 하는 작업에는 활성화하지 않는다.
 ---
 
 # 개인 지침 (`pscheol-rules`)
 
-이 스킬은 파일을 만들거나 고치는 작업과 리뷰 요청에만 적용한다. 코드를 읽고 분석·설명만 하는 작업에는 적용하지 않는다.
+이 스킬은 설계·작성·수정 작업과 리뷰 요청에만 적용한다. 코드를 읽고 분석·설명만 하는 작업에는 적용하지 않는다.
 
 코드나 Markdown 문서 작업을 시작하기 전에 아래 규칙 파일이 모두 있는지 확인한다. 하나라도 없으면 작업을 진행하지 않고, 없는 파일의 경로를 사용자에게 알린다.
 
@@ -21,4 +21,4 @@ description: >-
 
 - 프로그래밍 언어 소스코드와 테스트 코드를 설계·작성·수정·리뷰하는 작업: [coding-rule.md](./references/coding-rule.md), [design-rule.md](./references/design-rule.md)
 - 그 밖의 스크립트(셸 등)를 작성·수정·리뷰하는 작업: [coding-rule.md](./references/coding-rule.md)
-- 저장소의 Markdown 문서를 만들거나 고치는 작업: [doc-rule.md](./references/doc-rule.md)
+- 프로젝트의 Markdown 문서를 만들거나 고치거나 리뷰하는 작업: [doc-rule.md](./references/doc-rule.md)
