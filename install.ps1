@@ -146,6 +146,26 @@ function Remove-LegacySection {
     return $afterText
 }
 
+function Get-SourceVersion {
+    $gitCommand = Get-Command git -ErrorAction SilentlyContinue
+    if ($null -eq $gitCommand) {
+        return "unknown"
+    }
+
+    try {
+        $commitInfo = & git -C $RepoRoot log -1 --date=short --format="%h %ad" 2>$null
+    }
+    catch {
+        return "unknown"
+    }
+
+    if (($LASTEXITCODE -ne 0) -or [string]::IsNullOrWhiteSpace($commitInfo)) {
+        return "unknown"
+    }
+
+    return $commitInfo.Trim()
+}
+
 function Install-SkillDirectory {
     param(
         [Parameter(Mandatory = $true)]
@@ -169,7 +189,9 @@ function Install-SkillDirectory {
     }
 
     Copy-Item -LiteralPath $SourcePath -Destination $TargetPath -Recurse -Force
-    Write-Host "[COPY] $TargetPath <- $SourcePath"
+    $versionPath = Join-Path $TargetPath "VERSION"
+    [System.IO.File]::WriteAllText($versionPath, $SourceVersion + "`n", $Utf8NoBom)
+    Write-Host "[COPY] $TargetPath <- $SourcePath ($SourceVersion)"
 }
 
 function Sync-GlobalInstruction {
@@ -242,6 +264,8 @@ function Install-Tool {
     }
     Sync-GlobalInstruction -TargetPath $Tool.GlobalPath -ManagedBlock $ManagedBlock
 }
+
+$SourceVersion = Get-SourceVersion
 
 $globalBody = [System.IO.File]::ReadAllText($GlobalSource, [System.Text.Encoding]::UTF8).Trim()
 $managedBlock = $StartMarker + "`n" + $globalBody + "`n" + $EndMarker

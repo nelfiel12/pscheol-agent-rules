@@ -144,6 +144,22 @@ remove_legacy_section() {
     rm -f "${temp_file}"
 }
 
+get_source_version() {
+    local commit_info
+
+    if ! commit_info="$(git -C "${SCRIPT_DIR}" log -1 --date=short --format='%h %ad' 2>/dev/null)"; then
+        echo "unknown"
+        return 0
+    fi
+
+    if [[ -z "${commit_info}" ]]; then
+        echo "unknown"
+        return 0
+    fi
+
+    echo "${commit_info}"
+}
+
 install_skill_directory() {
     local target_path="$1"
     local source_path="$2"
@@ -159,7 +175,8 @@ install_skill_directory() {
     fi
 
     cp -R "${source_path}" "${target_path}"
-    echo "[COPY] ${target_path} <- ${source_path}"
+    printf '%s\n' "${SOURCE_VERSION}" > "${target_path}/VERSION"
+    echo "[COPY] ${target_path} <- ${source_path} (${SOURCE_VERSION})"
 }
 
 sync_global_instruction() {
@@ -247,6 +264,8 @@ install_tool() {
     done
     sync_global_instruction "${global_path}" "${block_file}"
 }
+
+SOURCE_VERSION="$(get_source_version)"
 
 BLOCK_FILE="$(mktemp)"
 trap 'rm -f "${BLOCK_FILE}"' EXIT
